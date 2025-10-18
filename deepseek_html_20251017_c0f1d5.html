@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notion-like App | Bloco de Notas Corporativo</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 300px;
+            background-color: #2d2d2d;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #444;
+        }
+
+        .sidebar-header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .workspaces-list, .notes-list {
+            padding: 20px;
+            flex-grow: 1;
+        }
+
+        .workspaces-list h3, .notes-list h3 {
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            color: #ccc;
+        }
+
+        .workspaces-list ul, .notes-list ul {
+            list-style: none;
+        }
+
+        .workspaces-list li, .notes-list li {
+            padding: 10px;
+            margin-bottom: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .workspaces-list li:hover, .notes-list li:hover {
+            background-color: #444;
+        }
+
+        .workspaces-list li.active, .notes-list li.active {
+            background-color: #555;
+        }
+
+        /* Conteúdo principal */
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            padding: 15px 20px;
+            background-color: white;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .breadcrumb {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .toolbar-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .editor-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        #noteTitle {
+            width: 100%;
+            font-size: 2rem;
+            font-weight: bold;
+            border: none;
+            outline: none;
+            margin-bottom: 20px;
+            padding: 10px 0;
+            background: transparent;
+        }
+
+        #noteContent {
+            width: 100%;
+            height: calc(100% - 100px);
+            border: none;
+            outline: none;
+            resize: none;
+            font-size: 1.1rem;
+            line-height: 1.6;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: transparent;
+        }
+
+        /* Botões */
+        .btn-primary, .btn-secondary, .btn-danger {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: background-color 0.2s;
+        }
+
+        .btn-primary {
+            background-color: #4a86e8;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #3a76d8;
+        }
+
+        .btn-secondary {
+            background-color: #666;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background-color: #555;
+        }
+
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #c0392b;
+        }
+
+        /* Modais */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 15% auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 400px;
+            max-width: 90%;
+            position: relative;
+        }
+
+        .modal-content h2 {
+            margin-bottom: 15px;
+        }
+
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        .close {
+            position: absolute;
+            right: 15px;
+            top: 15px;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        /* Responsividade */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: absolute;
+                z-index: 100;
+                height: 100%;
+                transform: translateX(-100%);
+                transition: transform 0.3s;
+            }
+            
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            
+            .main-content {
+                width: 100%;
+            }
+            
+            .toolbar-actions {
+                flex-direction: column;
+                gap: 5px;
+            }
+        }
+
+        /* Notificações */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: #4a86e8;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 5px;
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .notification.error {
+            background: #e74c3c;
+        }
+
+        .notification.warning {
+            background: #f39c12;
+        }
+
+        .notification.success {
+            background: #27ae60;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Loading states */
+        .loading {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: #ccc;
+        }
+
+        /* Status bar */
+        .status-bar {
+            padding: 10px 20px;
+            background-color: #f8f9fa;
+            border-top: 1px solid #e0e0e0;
+            font-size: 0.8rem;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h1><i class="fas fa-sticky-note"></i> Notas Corporativas</h1>
+                <button id="newWorkspaceBtn" class="btn-primary">
+                    <i class="fas fa-plus"></i> Novo Workspace
+                </button>
+            </div>
+            
+            <div class="workspaces-list">
+                <h3>Workspaces</h3>
+                <ul id="workspacesList"></ul>
+            </div>
+            
+            <div class="notes-list">
+                <h3>Notas</h3>
+                <button id="newNoteBtn" class="btn-secondary">
+                    <i class="fas fa-plus"></i> Nova Nota
+                </button>
+                <ul id="notesList"></ul>
+            </div>
+        </div>
+
+        <!-- Área principal de conteúdo -->
+        <div class="main-content">
+            <div class="toolbar">
+                <div class="breadcrumb" id="breadcrumb">Selecione um workspace</div>
+                <div class="toolbar-actions">
+                    <button id="saveNoteBtn" class="btn-primary">
+                        <i class="fas fa-save"></i> Salvar
+                    </button>
+                    <button id="deleteNoteBtn" class="btn-danger">
+                        <i class="fas fa-trash"></i> Excluir
+                    </button>
+                </div>
+            </div>
+            
+            <div class="editor-container">
+                <input type="text" id="noteTitle" placeholder="Título da nota...">
+                <textarea id="noteContent" placeholder="Comece a escrever sua nota..."></textarea>
+            </div>
+
+            <div class="status-bar">
+                <span id="statusInfo">Pronto</span>
+                <span id="lastSaved"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para criar workspace -->
+    <div id="workspaceModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Novo Workspace</h2>
+            <input type="text" id="workspaceName" placeholder="Nome do workspace">
+            <button id="createWorkspaceBtn" class="btn-primary">Criar</button>
+        </div>
+    </div>
+
+    <!-- Modal para criar nota -->
+    <div id="noteModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Nova Nota</h2>
+            <input type="text" id="newNoteTitle" placeholder="Título da nota">
+            <button id="createNoteBtn" class="btn-primary">Criar</button>
+        </div>
+    </div>
+
+    <script>
+        // Banco de dados local usando localStorage
+        class LocalDatabase {
+            constructor() {
+                this.storageKey = 'notionAppData';
+                this.init();
+            }
+
+            init() {
+                if (!localStorage.getItem(this.storageKey)) {
+                    const defaultData = {
+                        workspaces: [
+                            { id: 'default', name: 'Workspace Principal', created_at: new Date().toISOString() }
+                        ],
+                        notes: []
+                    };
+                    this.saveData(defaultData);
+                }
+            }
+
+            getData() {
+                return JSON.parse(localStorage.getItem(this.storageKey)) || { workspaces: [], notes: [] };
+            }
+
+            saveData(data) {
+                localStorage.setItem(this.storageKey, JSON.stringify(data));
+            }
+
+            // Workspace methods
+            getWorkspaces() {
+                return this.getData().workspaces;
+            }
+
+            createWorkspace(name) {
+                const data = this.getData();
+                const workspace = {
+                    id: 'workspace_' + Date.now(),
+                    name: name,
+                    created_at: new Date().toISOString()
+                };
+                data.workspaces.push(workspace);
+                this.saveData(data);
+                return workspace;
+            }
+
+            // Note methods
+            getNotes(workspaceId) {
+                const data = this.getData();
+                return data.notes.filter(note => note.workspace_id === workspaceId);
+            }
+
+            getNote(noteId) {
+                const data = this.getData();
+                return data.notes.find(note => note.id === noteId);
+            }
+
+            createNote(workspaceId, title, content = '') {
+                const data = this.getData();
+                const now = new Date().toISOString();
+                const note = {
+                    id: 'note_' + Date.now(),
+                    workspace_id: workspaceId,
+                    title: title,
+                    content: content,
+                    created_at: now,
+                    updated_at: now
+                };
+                data.notes.push(note);
+                this.saveData(data);
+                return note;
+            }
+
+            updateNote(noteId, title, content) {
+                const data = this.getData();
+                const noteIndex = data.notes.findIndex(note => note.id === noteId);
+                if (noteIndex !== -1) {
+                    data.notes[noteIndex].title = title;
+                    data.notes[noteIndex].content = content;
+                    data.notes[noteIndex].updated_at = new Date().toISOString();
+                    this.saveData(data);
+                    return data.notes[noteIndex];
+                }
+                return null;
+            }
+
+            deleteNote(noteId) {
+                const data = this.getData();
+                data.notes = data.notes.filter(note => note.id !== noteId);
+                this.saveData(data);
+                return true;
+            }
+
+            // Export/Import methods
+            exportData() {
+                return this.getData();
+            }
+
+            importData(data) {
+                this.saveData(data);
+            }
+        }
+
+        // Aplicação principal
+        class NotionLikeApp {
+            constructor() {
+                this.db = new LocalDatabase();
+                this.currentWorkspace = null;
+                this.currentNote = null;
+                this.workspaces = [];
+                this.notes = [];
+                this.autoSaveTimeout = null;
+                
+                this.initializeApp();
+            }
+            
+            initializeApp() {
+                this.bindEvents();
+                this.loadWorkspaces();
+                this.updateStatus('Aplicação carregada');
+            }
+            
+            bindEvents() {
+                // Botões
+                document.getElementById('newWorkspaceBtn').addEventListener('click', () => this.showWorkspaceModal());
+                document.getElementById('newNoteBtn').addEventListener('click', () => this.showNoteModal());
+                document.getElementById('saveNoteBtn').addEventListener('click', () => this.saveNote());
+                document.getElementById('deleteNoteBtn').addEventListener('click', () => this.deleteNote());
+                
+                // Modais
+                document.getElementById('createWorkspaceBtn').addEventListener('click', () => this.createWorkspace());
+                document.getElementById('createNoteBtn').addEventListener('click', () => this.createNote());
+                
+                // Fechar modais
+                document.querySelectorAll('.close').forEach(closeBtn => {
+                    closeBtn.addEventListener('click', (e) => {
+                        e.target.closest('.modal').style.display = 'none';
+                    });
+                });
+                
+                // Fechar modais ao clicar fora
+                window.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('modal')) {
+                        e.target.style.display = 'none';
+                    }
+                });
+                
+                // Enter nos modais
+                document.getElementById('workspaceName').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.createWorkspace();
+                });
+                
+                document.getElementById('newNoteTitle').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') this.createNote();
+                });
+                
+                // Auto-save ao digitar
+                document.getElementById('noteTitle').addEventListener('input', () => this.autoSave());
+                document.getElementById('noteContent').addEventListener('input', () => this.autoSave());
+
+                // Export/Import
+                document.addEventListener('keydown', (e) => {
+                    if (e.ctrlKey && e.key === 's') {
+                        e.preventDefault();
+                        this.exportData();
+                    }
+                    if (e.ctrlKey && e.key === 'o') {
+                        e.preventDefault();
+                        this.importData();
+                    }
+                });
+            }
+            
+            loadWorkspaces() {
+                try {
+                    this.workspaces = this.db.getWorkspaces();
+                    this.renderWorkspaces();
+                    
+                    // Carregar workspace padrão se existir
+                    if (this.workspaces.length > 0) {
+                        this.selectWorkspace(this.workspaces[0].id);
+                    }
+                    this.updateStatus('Workspaces carregados');
+                } catch (error) {
+                    console.error('Erro ao carregar workspaces:', error);
+                    this.showNotification('Erro ao carregar workspaces', 'error');
+                }
+            }
+            
+            renderWorkspaces() {
+                const workspacesList = document.getElementById('workspacesList');
+                workspacesList.innerHTML = '';
+                
+                if (this.workspaces.length === 0) {
+                    workspacesList.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fas fa-folder-open"></i>
+                            <p>Nenhum workspace criado</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                this.workspaces.forEach(workspace => {
+                    const li = document.createElement('li');
+                    li.textContent = workspace.name;
+                    li.title = workspace.name;
+                    li.dataset.id = workspace.id;
+                    li.addEventListener('click', () => this.selectWorkspace(workspace.id));
+                    
+                    if (this.currentWorkspace && workspace.id === this.currentWorkspace.id) {
+                        li.classList.add('active');
+                    }
+                    
+                    workspacesList.appendChild(li);
+                });
+            }
+            
+            selectWorkspace(workspaceId) {
+                this.currentWorkspace = this.workspaces.find(w => w.id === workspaceId);
+                this.renderWorkspaces();
+                this.loadNotes();
+                this.updateBreadcrumb();
+                this.updateStatus(`Workspace "${this.currentWorkspace.name}" selecionado`);
+            }
+            
+            loadNotes() {
+                if (!this.currentWorkspace) return;
+                
+                try {
+                    this.notes = this.db.getNotes(this.currentWorkspace.id);
+                    this.renderNotes();
+                    this.updateStatus(`${this.notes.length} notas carregadas`);
+                } catch (error) {
+                    console.error('Erro ao carregar notas:', error);
+                    this.showNotification('Erro ao carregar notas', 'error');
+                }
+            }
+            
+            renderNotes() {
+                const notesList = document.getElementById('notesList');
+                notesList.innerHTML = '';
+                
+                if (this.notes.length === 0) {
+                    notesList.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fas fa-sticky-note"></i>
+                            <p>Nenhuma nota criada</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                this.notes.forEach(note => {
+                    const li = document.createElement('li');
+                    li.textContent = note.title || 'Sem título';
+                    li.title = note.title || 'Sem título';
+                    li.dataset.id = note.id;
+                    li.addEventListener('click', () => this.selectNote(note.id));
+                    
+                    if (this.currentNote && note.id === this.currentNote.id) {
+                        li.classList.add('active');
+                    }
+                    
+                    notesList.appendChild(li);
+                });
+            }
+            
+            selectNote(noteId) {
+                try {
+                    this.currentNote = this.db.getNote(noteId);
+                    if (this.currentNote) {
+                        this.renderNote();
+                        this.renderNotes();
+                        this.updateBreadcrumb();
+                        this.updateStatus(`Nota "${this.currentNote.title}" carregada`);
+                    }
+                } catch (error) {
+                    console.error('Erro ao carregar nota:', error);
+                    this.showNotification('Erro ao carregar nota', 'error');
+                }
+            }
+            
+            renderNote() {
+                document.getElementById('noteTitle').value = this.currentNote.title || '';
+                document.getElementById('noteContent').value = this.currentNote.content || '';
+                this.updateLastSaved(this.currentNote.updated_at);
+            }
+            
+            updateBreadcrumb() {
+                const breadcrumb = document.getElementById('breadcrumb');
+                
+                if (this.currentWorkspace && this.currentNote) {
+                    breadcrumb.textContent = `${this.currentWorkspace.name} > ${this.currentNote.title}`;
+                } else if (this.currentWorkspace) {
+                    breadcrumb.textContent = `${this.currentWorkspace.name} > Selecione uma nota`;
+                } else {
+                    breadcrumb.textContent = 'Selecione um workspace';
+                }
+            }
+            
+            showWorkspaceModal() {
+                document.getElementById('workspaceModal').style.display = 'block';
+                document.getElementById('workspaceName').value = '';
+                document.getElementById('workspaceName').focus();
+            }
+            
+            createWorkspace() {
+                const name = document.getElementById('workspaceName').value.trim();
+                
+                if (!name) {
+                    this.showNotification('Por favor, insira um nome para o workspace', 'warning');
+                    return;
+                }
+                
+                try {
+                    const newWorkspace = this.db.createWorkspace(name);
+                    this.workspaces.push(newWorkspace);
+                    this.renderWorkspaces();
+                    document.getElementById('workspaceModal').style.display = 'none';
+                    this.selectWorkspace(newWorkspace.id);
+                    this.showNotification('Workspace criado com sucesso!');
+                    this.updateStatus(`Workspace "${name}" criado`);
+                } catch (error) {
+                    console.error('Erro ao criar workspace:', error);
+                    this.showNotification('Erro ao criar workspace', 'error');
+                }
+            }
+            
+            showNoteModal() {
+                if (!this.currentWorkspace) {
+                    this.showNotification('Selecione um workspace primeiro', 'warning');
+                    return;
+                }
+                
+                document.getElementById('noteModal').style.display = 'block';
+                document.getElementById('newNoteTitle').value = '';
+                document.getElementById('newNoteTitle').focus();
+            }
+            
+            createNote() {
+                const title = document.getElementById('newNoteTitle').value.trim();
+                
+                if (!title) {
+                    this.showNotification('Por favor, insira um título para a nota', 'warning');
+                    return;
+                }
+                
+                try {
+                    const newNote = this.db.createNote(this.currentWorkspace.id, title, '');
+                    this.notes.push(newNote);
+                    this.renderNotes();
+                    document.getElementById('noteModal').style.display = 'none';
+                    this.selectNote(newNote.id);
+                    this.showNotification('Nota criada com sucesso!');
+                    this.updateStatus(`Nota "${title}" criada`);
+                } catch (error) {
+                    console.error('Erro ao criar nota:', error);
+                    this.showNotification('Erro ao criar nota', 'error');
+                }
+            }
+            
+            saveNote() {
+                if (!this.currentNote) {
+                    this.showNotification('Nenhuma nota selecionada para salvar', 'warning');
+                    return;
+                }
+                
+                const title = document.getElementById('noteTitle').value;
+                const content = document.getElementById('noteContent').value;
+                
+                try {
+                    const updatedNote = this.db.updateNote(this.currentNote.id, title, content);
+                    if (updatedNote) {
+                        this.currentNote = updatedNote;
+                        
+                        // Atualizar a lista de notas se o título mudou
+                        const noteInList = this.notes.find(n => n.id === this.currentNote.id);
+                        if (noteInList) {
+                            noteInList.title = title;
+                            this.renderNotes();
+                        }
+                        
+                        this.updateBreadcrumb();
+                        this.updateLastSaved(updatedNote.updated_at);
+                        this.showNotification('Nota salva com sucesso!');
+                        this.updateStatus(`Nota "${title}" salva`);
+                    }
+                } catch (error) {
+                    console.error('Erro ao salvar nota:', error);
+                    this.showNotification('Erro ao salvar nota', 'error');
+                }
+            }
+            
+            deleteNote() {
+                if (!this.currentNote) {
+                    this.showNotification('Nenhuma nota selecionada para excluir', 'warning');
+                    return;
+                }
+                
+                if (!confirm('Tem certeza que deseja excluir esta nota? Esta ação não pode ser desfeita.')) {
+                    return;
+                }
+                
+                try {
+                    const noteTitle = this.currentNote.title;
+                    this.db.deleteNote(this.currentNote.id);
+                    this.notes = this.notes.filter(n => n.id !== this.currentNote.id);
+                    this.currentNote = null;
+                    this.renderNotes();
+                    this.clearEditor();
+                    this.updateBreadcrumb();
+                    this.showNotification('Nota excluída com sucesso!');
+                    this.updateStatus(`Nota "${noteTitle}" excluída`);
+                } catch (error) {
+                    console.error('Erro ao excluir nota:', error);
+                    this.showNotification('Erro ao excluir nota', 'error');
+                }
+            }
+            
+            autoSave() {
+                // Implementar debounce para auto-save
+                clearTimeout(this.autoSaveTimeout);
+                this.autoSaveTimeout = setTimeout(() => {
+                    if (this.currentNote) {
+                        this.saveNote();
+                    }
+                }, 2000);
+            }
+            
+            clearEditor() {
+                document.getElementById('noteTitle').value = '';
+                document.getElementById('noteContent').value = '';
+                this.updateLastSaved('');
+            }
+            
+            showNotification(message, type = 'success') {
+                // Remover notificações existentes
+                document.querySelectorAll('.notification').forEach(notification => {
+                    notification.remove();
+                });
+                
+                const notification = document.createElement('div');
+                notification.textContent = message;
+                notification.className = `notification ${type}`;
+                
+                document.body.appendChild(notification);
+                
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 3000);
+            }
+            
+            updateStatus(message) {
+                document.getElementById('statusInfo').textContent = message;
+            }
+            
+            updateLastSaved(timestamp) {
+                const lastSavedElement = document.getElementById('lastSaved');
+                if (timestamp) {
+                    const date = new Date(timestamp);
+                    lastSavedElement.textContent = `Salvo: ${date.toLocaleString()}`;
+                } else {
+                    lastSavedElement.textContent = '';
+                }
+            }
+
+            // Export/Import functionality
+            exportData() {
+                const data = this.db.exportData();
+                const dataStr = JSON.stringify(data, null, 2);
+                const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(dataBlob);
+                link.download = `notion-app-backup-${new Date().toISOString().split('T')[0]}.json`;
+                link.click();
+                
+                this.showNotification('Dados exportados com sucesso!');
+                this.updateStatus('Dados exportados para arquivo JSON');
+            }
+
+            importData() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                        const reader = new FileReader();
+                        reader.onload = (event) => {
+                            try {
+                                const data = JSON.parse(event.target.result);
+                                this.db.importData(data);
+                                this.loadWorkspaces();
+                                this.showNotification('Dados importados com sucesso!');
+                                this.updateStatus('Dados importados do arquivo JSON');
+                            } catch (error) {
+                                this.showNotification('Erro ao importar dados: arquivo inválido', 'error');
+                            }
+                        };
+                        reader.readAsText(file);
+                    }
+                };
+                
+                input.click();
+            }
+        }
+
+        // Inicializar a aplicação quando o DOM estiver carregado
+        document.addEventListener('DOMContentLoaded', () => {
+            window.notionApp = new NotionLikeApp();
+            
+            // Adicionar informações de ajuda no console
+            console.log(`
+🎉 Notion-like App Carregada!
+
+📝 Comandos úteis:
+- Ctrl+S: Exportar dados
+- Ctrl+O: Importar dados
+- Todos os dados são salvos automaticamente no navegador
+
+💡 Dica: Você pode fazer backup dos seus dados regularmente usando Ctrl+S
+
+📍 Desenvolvido para uso corporativo com armazenamento local
+            `);
+        });
+
+        // Adicionar informações de ajuda na página
+        setTimeout(() => {
+            if (window.notionApp) {
+                window.notionApp.showNotification('💡 Dica: Use Ctrl+S para exportar backup dos dados', 'warning');
+            }
+        }, 5000);
+    </script>
+</body>
+</html>
